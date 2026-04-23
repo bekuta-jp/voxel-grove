@@ -156,6 +156,34 @@ body {
   height: 2px;
 }
 
+.mine-meter {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 22px);
+  z-index: 3;
+  width: 92px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.34);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.mine-meter.is-visible {
+  opacity: 1;
+}
+
+.mine-meter span {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: #f7d26a;
+}
+
 .hotbar {
   position: absolute;
   left: 50%;
@@ -203,6 +231,10 @@ body {
   box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.28);
 }
 
+.hotbar-slot.is-empty .item-icon {
+  opacity: 0.38;
+}
+
 .block-swatch {
   width: 28px;
   height: 28px;
@@ -211,6 +243,190 @@ body {
   box-shadow:
     inset 6px 6px 0 rgb(255 255 255 / 0.1),
     inset -6px -6px 0 rgb(0 0 0 / 0.12);
+}
+
+.item-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 0 0 / 0.36);
+  box-shadow:
+    inset 6px 6px 0 rgb(255 255 255 / 0.1),
+    inset -6px -6px 0 rgb(0 0 0 / 0.14);
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.inventory-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: rgb(8 12 14 / 0.52);
+  backdrop-filter: blur(8px);
+}
+
+.inventory-panel.is-open {
+  display: flex;
+}
+
+.inventory-window {
+  width: min(940px, 100%);
+  max-height: min(760px, 94vh);
+  overflow: auto;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 8px;
+  background: #273136;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.38);
+}
+
+.inventory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.inventory-header h1,
+.crafting-area h2,
+.recipe-panel h2,
+.inventory-area h2 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.inventory-header h1 {
+  font-size: 18px;
+}
+
+.crafting-area h2,
+.recipe-panel h2,
+.inventory-area h2 {
+  color: #dce7ea;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.icon-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(255 255 255 / 0.08);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 900;
+}
+
+.inventory-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(190px, 240px) 1fr;
+  gap: 18px;
+  padding: 16px;
+}
+
+.crafting-area,
+.recipe-panel,
+.inventory-area {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.crafting-area {
+  grid-template-columns: 104px 64px;
+  align-items: center;
+}
+
+.crafting-area h2 {
+  grid-column: 1 / -1;
+}
+
+.craft-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 48px);
+  gap: 8px;
+}
+
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 8px;
+}
+
+.recipe-list {
+  display: grid;
+  gap: 8px;
+}
+
+.slot,
+.result-slot,
+.recipe-button {
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.08);
+  color: #ffffff;
+  font: inherit;
+}
+
+.slot,
+.result-slot {
+  width: 48px;
+  height: 48px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.result-slot {
+  width: 58px;
+  height: 58px;
+}
+
+.slot-count {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+
+.recipe-button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.recipe-button:disabled,
+.result-slot:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.recipe-name {
+  font-weight: 800;
+}
+
+.recipe-cost {
+  color: #b6c7cb;
+  font-size: 12px;
 }
 
 @media (max-width: 560px) {
@@ -232,18 +448,32 @@ body {
   }
 
   .hotbar {
-    grid-auto-columns: 42px;
-    gap: 6px;
+    grid-auto-columns: 34px;
+    gap: 4px;
     padding: 6px;
   }
 
   .hotbar-slot {
-    width: 42px;
-    height: 42px;
+    width: 34px;
+    height: 34px;
   }
 
-  .block-swatch {
-    width: 24px;
-    height: 24px;
+  .block-swatch,
+  .item-icon {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+
+  .inventory-panel {
+    padding: 10px;
+  }
+
+  .inventory-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .crafting-area {
+    grid-template-columns: 104px 64px;
   }
 }

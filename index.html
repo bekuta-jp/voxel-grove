@@ -21,8 +21,38 @@
       </button>
 
       <div class="crosshair" aria-hidden="true"></div>
+      <div id="mineMeter" class="mine-meter" aria-hidden="true">
+        <span id="mineFill"></span>
+      </div>
 
       <div id="hotbar" class="hotbar" aria-label="ブロック選択"></div>
+
+      <section id="inventoryPanel" class="inventory-panel" aria-label="インベントリ" aria-hidden="true">
+        <div class="inventory-window">
+          <div class="inventory-header">
+            <h1>Inventory</h1>
+            <button id="closeInventory" class="icon-button" type="button" aria-label="閉じる">X</button>
+          </div>
+
+          <div class="inventory-layout">
+            <div class="crafting-area">
+              <h2>Crafting</h2>
+              <div id="craftGrid" class="craft-grid" aria-label="2x2クラフトグリッド"></div>
+              <button id="craftResult" class="result-slot" type="button" aria-label="クラフト結果"></button>
+            </div>
+
+            <div class="recipe-panel">
+              <h2>Recipes</h2>
+              <div id="recipeList" class="recipe-list"></div>
+            </div>
+
+            <div class="inventory-area">
+              <h2>Items</h2>
+              <div id="inventoryGrid" class="inventory-grid" aria-label="所持品"></div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <script type="module" src="./main.js"></script>

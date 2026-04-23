@@ -4,6 +4,14 @@ const canvas = document.querySelector("#world");
 const startButton = document.querySelector("#startButton");
 const statusLabel = document.querySelector("#status");
 const hotbar = document.querySelector("#hotbar");
+const mineMeter = document.querySelector("#mineMeter");
+const mineFill = document.querySelector("#mineFill");
+const inventoryPanel = document.querySelector("#inventoryPanel");
+const closeInventoryButton = document.querySelector("#closeInventory");
+const craftGridElement = document.querySelector("#craftGrid");
+const craftResultButton = document.querySelector("#craftResult");
+const inventoryGrid = document.querySelector("#inventoryGrid");
+const recipeList = document.querySelector("#recipeList");
 
 const WORLD_RADIUS = 18;
 const MAX_RAY_DISTANCE = 7;
@@ -13,16 +21,35 @@ const EYE_HEIGHT = 1.58;
 const GRAVITY = 24;
 
 const blockTypes = {
-  grass: { name: "Grass", color: "#5fa84e", dark: "#39723b" },
-  dirt: { name: "Dirt", color: "#8b5a35", dark: "#5f3b24" },
-  stone: { name: "Stone", color: "#8b8e90", dark: "#5e6264" },
-  wood: { name: "Wood", color: "#a06937", dark: "#6d4023" },
-  leaves: { name: "Leaves", color: "#3f8f48", dark: "#236132" },
-  sand: { name: "Sand", color: "#d8c174", dark: "#aa8f4c" },
+  grass: { name: "Grass", color: "#5fa84e", dark: "#39723b", hardness: 0.6, preferredTool: "shovel", drop: "dirt" },
+  dirt: { name: "Dirt", color: "#8b5a35", dark: "#5f3b24", hardness: 0.5, preferredTool: "shovel", drop: "dirt" },
+  stone: { name: "Stone", color: "#8b8e90", dark: "#5e6264", hardness: 1.5, preferredTool: "pickaxe", drop: "stone" },
+  wood: { name: "Wood", color: "#a06937", dark: "#6d4023", hardness: 2, preferredTool: "axe", drop: "wood" },
+  leaves: { name: "Leaves", color: "#3f8f48", dark: "#236132", hardness: 0.2, preferredTool: "axe", drop: "leaves" },
+  sand: { name: "Sand", color: "#d8c174", dark: "#aa8f4c", hardness: 0.5, preferredTool: "shovel", drop: "sand" },
+  planks: { name: "Planks", color: "#c89354", dark: "#8d5b31", hardness: 2, preferredTool: "axe", drop: "planks" },
+  crafting_table: { name: "Crafting Table", color: "#b7793d", dark: "#6b3f21", hardness: 2.5, preferredTool: "axe", drop: "crafting_table" },
 };
 
-const placeableBlocks = ["grass", "dirt", "stone", "wood", "leaves", "sand"];
-let selectedBlock = "grass";
+const itemTypes = {
+  ...blockTypes,
+  stick: { name: "Stick", color: "#b98652", dark: "#6a3d22", glyph: "/" },
+  wooden_pickaxe: { name: "Wood Pickaxe", color: "#b98652", dark: "#53341f", glyph: "P", tool: "pickaxe", speed: 2 },
+  wooden_shovel: { name: "Wood Shovel", color: "#b98652", dark: "#53341f", glyph: "S", tool: "shovel", speed: 2 },
+  wooden_axe: { name: "Wood Axe", color: "#b98652", dark: "#53341f", glyph: "A", tool: "axe", speed: 2 },
+};
+
+const recipes = [
+  { name: "Wood -> Planks", inputs: ["wood"], output: { item: "planks", count: 4 }, shapeless: true },
+  { name: "Planks -> Sticks", inputs: [null, "planks", null, "planks"], output: { item: "stick", count: 4 } },
+  { name: "Crafting Table", inputs: ["planks", "planks", "planks", "planks"], output: { item: "crafting_table", count: 1 } },
+  { name: "Wood Pickaxe", inputs: ["planks", "planks", "stick", null], output: { item: "wooden_pickaxe", count: 1 } },
+  { name: "Wood Shovel", inputs: ["planks", null, "stick", null], output: { item: "wooden_shovel", count: 1 } },
+  { name: "Wood Axe", inputs: ["planks", "planks", "planks", "stick"], output: { item: "wooden_axe", count: 1 } },
+];
+
+const hotbarSlots = ["dirt", "stone", "wood", "planks", "crafting_table", "wooden_pickaxe", "wooden_shovel", "wooden_axe"];
+let selectedSlot = 0;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x84c9f4);
@@ -68,6 +95,15 @@ const pointer = new THREE.Vector2(0, 0);
 const clock = new THREE.Clock();
 const keys = new Set();
 const reusableBox = new THREE.Box3();
+const inventory = new Map([
+  ["dirt", 12],
+  ["wood", 4],
+]);
+const craftGrid = [null, null, null, null];
+
+let inventoryOpen = false;
+let mouseDown = false;
+let mining = null;
 
 const player = {
   position: new THREE.Vector3(0, 10, 8),
@@ -85,10 +121,12 @@ highlight.visible = false;
 scene.add(highlight);
 
 buildHotbar();
+buildCraftGrid();
 generateTerrain();
 rebuildMeshes();
 placePlayerOnGround();
 updateCamera();
+renderInventory();
 
 startButton.addEventListener("click", () => canvas.requestPointerLock());
 document.addEventListener("pointerlockchange", () => {
@@ -96,17 +134,28 @@ document.addEventListener("pointerlockchange", () => {
 });
 
 document.addEventListener("mousemove", (event) => {
-  if (document.pointerLockElement !== canvas) return;
+  if (document.pointerLockElement !== canvas || inventoryOpen) return;
   player.yaw -= event.movementX * 0.0022;
   player.pitch -= event.movementY * 0.0022;
   player.pitch = THREE.MathUtils.clamp(player.pitch, -1.45, 1.45);
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.code === "KeyE") {
+    event.preventDefault();
+    toggleInventory();
+    return;
+  }
+
+  if (inventoryOpen) {
+    if (event.code === "Escape") closeInventory();
+    return;
+  }
+
   keys.add(event.code);
   const number = Number(event.key);
-  if (Number.isInteger(number) && number >= 1 && number <= placeableBlocks.length) {
-    selectedBlock = placeableBlocks[number - 1];
+  if (Number.isInteger(number) && number >= 1 && number <= hotbarSlots.length) {
+    selectedSlot = number - 1;
     syncHotbar();
   }
 });
@@ -116,12 +165,25 @@ document.addEventListener("keyup", (event) => keys.delete(event.code));
 window.addEventListener("contextmenu", (event) => event.preventDefault());
 
 document.addEventListener("mousedown", (event) => {
-  if (document.pointerLockElement !== canvas) return;
+  if (document.pointerLockElement !== canvas || inventoryOpen) return;
   const hit = getTargetBlock();
   if (!hit) return;
-  if (event.button === 0) breakBlock(hit.coord);
+  if (event.button === 0) {
+    mouseDown = true;
+    startMining(hit);
+  }
   if (event.button === 2) placeBlock(hit);
 });
+
+document.addEventListener("mouseup", (event) => {
+  if (event.button === 0) {
+    mouseDown = false;
+    stopMining();
+  }
+});
+
+closeInventoryButton.addEventListener("click", closeInventory);
+craftResultButton.addEventListener("click", takeCraftResult);
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -131,7 +193,8 @@ window.addEventListener("resize", () => {
 
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.045);
-  updatePlayer(delta);
+  if (!inventoryOpen) updatePlayer(delta);
+  updateMining(delta);
   updateCamera();
   updateHighlight();
   updateStatus();
@@ -139,22 +202,19 @@ renderer.setAnimationLoop(() => {
 });
 
 function buildHotbar() {
-  placeableBlocks.forEach((type, index) => {
+  hotbarSlots.forEach((type, index) => {
     const button = document.createElement("button");
     button.className = "hotbar-slot";
     button.type = "button";
     button.dataset.key = String(index + 1);
-    button.ariaLabel = blockTypes[type].name;
+    button.ariaLabel = itemTypes[type].name;
     button.addEventListener("click", () => {
-      selectedBlock = type;
+      selectedSlot = index;
       syncHotbar();
       canvas.requestPointerLock();
     });
 
-    const swatch = document.createElement("span");
-    swatch.className = "block-swatch";
-    swatch.style.background = `linear-gradient(135deg, ${blockTypes[type].color}, ${blockTypes[type].dark})`;
-    button.append(swatch);
+    button.append(makeItemIcon(type));
     hotbar.append(button);
   });
   syncHotbar();
@@ -162,8 +222,20 @@ function buildHotbar() {
 
 function syncHotbar() {
   [...hotbar.children].forEach((button, index) => {
-    button.classList.toggle("is-active", placeableBlocks[index] === selectedBlock);
+    const item = hotbarSlots[index];
+    button.classList.toggle("is-active", index === selectedSlot);
+    button.classList.toggle("is-empty", getItemCount(item) <= 0);
+    button.title = `${itemTypes[item].name}: ${getItemCount(item)}`;
   });
+}
+
+function makeItemIcon(item) {
+  const icon = document.createElement("span");
+  const type = itemTypes[item];
+  icon.className = "item-icon";
+  icon.style.background = `linear-gradient(135deg, ${type.color}, ${type.dark})`;
+  icon.textContent = type.glyph ?? "";
+  return icon;
 }
 
 function makeBlockMaterial(block) {
@@ -396,11 +468,78 @@ function updateHighlight() {
   highlight.position.set(hit.coord[0], hit.coord[1], hit.coord[2]);
 }
 
-function breakBlock(coord) {
+function startMining(hit) {
+  const key = keyOf(...hit.coord);
+  if (mining?.key === key) return;
+  const type = blocks.get(key);
+  if (!type) return;
+  mining = {
+    key,
+    coord: hit.coord,
+    type,
+    elapsed: 0,
+    needed: getBreakTime(type),
+  };
+  updateMineMeter();
+}
+
+function stopMining() {
+  mining = null;
+  mineMeter.classList.remove("is-visible");
+  mineFill.style.width = "0%";
+}
+
+function updateMining(delta) {
+  if (!mouseDown || inventoryOpen || !mining) return;
+  const hit = getTargetBlock();
+  if (!hit || keyOf(...hit.coord) !== mining.key) {
+    if (hit) startMining(hit);
+    else stopMining();
+    return;
+  }
+
+  mining.elapsed += delta;
+  updateMineMeter();
+
+  if (mining.elapsed >= mining.needed) {
+    breakBlock(mining.coord, mining.type);
+    const nextHit = getTargetBlock();
+    if (nextHit && mouseDown) startMining(nextHit);
+    else stopMining();
+  }
+}
+
+function updateMineMeter() {
+  if (!mining) return;
+  const progress = THREE.MathUtils.clamp(mining.elapsed / mining.needed, 0, 1);
+  mineMeter.classList.add("is-visible");
+  mineFill.style.width = `${Math.round(progress * 100)}%`;
+}
+
+function getBreakTime(type) {
+  const block = blockTypes[type];
+  const held = getHeldItem();
+  const tool = held ? itemTypes[held]?.tool : null;
+  const properTool = tool && block.preferredTool === tool;
+  const baseTime = block.hardness * (canHarvest(type, held) ? 1.5 : 5);
+  const speed = properTool ? itemTypes[held].speed : 1;
+  const seconds = Math.ceil((baseTime / speed) * 20) / 20;
+  return Math.max(0.08, seconds);
+}
+
+function canHarvest(type, held) {
+  if (type !== "stone") return true;
+  return itemTypes[held]?.tool === "pickaxe";
+}
+
+function breakBlock(coord, type) {
   const [x, y, z] = coord;
   if (y <= 0) return;
   removeBlock(x, y, z);
+  const drop = blockTypes[type]?.drop;
+  if (drop && canHarvest(type, getHeldItem())) addItem(drop, 1);
   rebuildMeshes();
+  renderInventory();
 }
 
 function placeBlock(hit) {
@@ -409,15 +548,229 @@ function placeBlock(hit) {
   const ny = y + hit.normal.y;
   const nz = z + hit.normal.z;
   const key = keyOf(nx, ny, nz);
+  const held = getHeldItem();
+  if (!blockTypes[held] || getItemCount(held) <= 0) return;
   if (blocks.has(key)) return;
 
-  setBlock(nx, ny, nz, selectedBlock);
+  setBlock(nx, ny, nz, held);
   if (playerCollides()) {
     removeBlock(nx, ny, nz);
+  } else {
+    removeItem(held, 1);
   }
   rebuildMeshes();
+  renderInventory();
 }
 
 function updateStatus() {
-  statusLabel.textContent = `x: ${player.position.x.toFixed(1)} y: ${player.position.y.toFixed(1)} z: ${player.position.z.toFixed(1)}`;
+  const held = getHeldItem();
+  const heldText = held ? `${itemTypes[held].name}: ${getItemCount(held)}` : "Empty";
+  statusLabel.textContent = `x: ${player.position.x.toFixed(1)} y: ${player.position.y.toFixed(1)} z: ${player.position.z.toFixed(1)} | ${heldText}`;
+}
+
+function getHeldItem() {
+  return hotbarSlots[selectedSlot] ?? null;
+}
+
+function getItemCount(item) {
+  return inventory.get(item) ?? 0;
+}
+
+function addItem(item, count) {
+  inventory.set(item, getItemCount(item) + count);
+}
+
+function removeItem(item, count) {
+  const next = Math.max(0, getItemCount(item) - count);
+  if (next === 0) inventory.delete(item);
+  else inventory.set(item, next);
+}
+
+function toggleInventory() {
+  if (inventoryOpen) closeInventory();
+  else openInventory();
+}
+
+function openInventory() {
+  inventoryOpen = true;
+  keys.clear();
+  stopMining();
+  if (document.pointerLockElement) document.exitPointerLock();
+  inventoryPanel.classList.add("is-open");
+  inventoryPanel.setAttribute("aria-hidden", "false");
+  renderInventory();
+}
+
+function closeInventory() {
+  inventoryOpen = false;
+  inventoryPanel.classList.remove("is-open");
+  inventoryPanel.setAttribute("aria-hidden", "true");
+}
+
+function buildCraftGrid() {
+  for (let index = 0; index < 4; index += 1) {
+    const button = document.createElement("button");
+    button.className = "slot";
+    button.type = "button";
+    button.ariaLabel = `Craft slot ${index + 1}`;
+    button.addEventListener("click", () => clearCraftSlot(index));
+    craftGridElement.append(button);
+  }
+}
+
+function renderInventory() {
+  renderHotbarCounts();
+  renderCraftGrid();
+  renderCraftResult();
+  renderInventoryGrid();
+  renderRecipes();
+  syncHotbar();
+}
+
+function renderHotbarCounts() {
+  [...hotbar.children].forEach((button, index) => {
+    button.querySelector(".slot-count")?.remove();
+    const count = getItemCount(hotbarSlots[index]);
+    if (count > 0) button.append(makeCount(count));
+  });
+}
+
+function renderCraftGrid() {
+  [...craftGridElement.children].forEach((slot, index) => {
+    renderSlot(slot, craftGrid[index], craftGrid[index] ? 1 : 0);
+  });
+}
+
+function renderCraftResult() {
+  const recipe = getMatchingRecipe();
+  craftResultButton.disabled = !recipe;
+  renderSlot(craftResultButton, recipe?.output.item ?? null, recipe?.output.count ?? 0);
+}
+
+function renderInventoryGrid() {
+  inventoryGrid.replaceChildren();
+  Object.keys(itemTypes).forEach((item) => {
+    const count = getItemCount(item);
+    if (count <= 0) return;
+    const slot = document.createElement("button");
+    slot.className = "slot";
+    slot.type = "button";
+    slot.ariaLabel = itemTypes[item].name;
+    slot.addEventListener("click", () => addToCraftGrid(item));
+    renderSlot(slot, item, count);
+    inventoryGrid.append(slot);
+  });
+}
+
+function renderRecipes() {
+  recipeList.replaceChildren();
+  recipes.forEach((recipe) => {
+    const button = document.createElement("button");
+    button.className = "recipe-button";
+    button.type = "button";
+    button.disabled = !canAffordRecipe(recipe);
+    button.addEventListener("click", () => loadRecipe(recipe));
+
+    const name = document.createElement("span");
+    name.className = "recipe-name";
+    name.textContent = itemTypes[recipe.output.item].name;
+
+    const cost = document.createElement("span");
+    cost.className = "recipe-cost";
+    cost.textContent = describeRecipeCost(recipe);
+
+    button.append(name, cost);
+    recipeList.append(button);
+  });
+}
+
+function renderSlot(slot, item, count) {
+  slot.replaceChildren();
+  if (!item || count <= 0) return;
+  slot.append(makeItemIcon(item), makeCount(count));
+}
+
+function makeCount(count) {
+  const label = document.createElement("span");
+  label.className = "slot-count";
+  label.textContent = String(count);
+  return label;
+}
+
+function addToCraftGrid(item) {
+  const emptyIndex = craftGrid.findIndex((entry) => entry === null);
+  if (emptyIndex === -1 || getItemCount(item) <= 0) return;
+  removeItem(item, 1);
+  craftGrid[emptyIndex] = item;
+  renderInventory();
+}
+
+function clearCraftSlot(index) {
+  const item = craftGrid[index];
+  if (!item) return;
+  addItem(item, 1);
+  craftGrid[index] = null;
+  renderInventory();
+}
+
+function takeCraftResult() {
+  const recipe = getMatchingRecipe();
+  if (!recipe) return;
+  craftGrid.fill(null);
+  addItem(recipe.output.item, recipe.output.count);
+  renderInventory();
+}
+
+function getMatchingRecipe() {
+  return recipes.find((recipe) => recipeMatches(recipe, craftGrid));
+}
+
+function recipeMatches(recipe, grid) {
+  const inputs = recipe.inputs;
+  if (recipe?.shapeless) {
+    return compactItems(inputs).sort().join("|") === compactItems(grid).sort().join("|");
+  }
+  return [inputs, mirrorRecipe(inputs)].some((pattern) =>
+    pattern.every((item, index) => (item ?? null) === (grid[index] ?? null))
+  );
+}
+
+function compactItems(items) {
+  return items.filter(Boolean);
+}
+
+function mirrorRecipe(inputs) {
+  return [inputs[1] ?? null, inputs[0] ?? null, inputs[3] ?? null, inputs[2] ?? null];
+}
+
+function canAffordRecipe(recipe) {
+  const needed = countItems(recipe.inputs.filter(Boolean));
+  return Object.entries(needed).every(([item, count]) => getItemCount(item) >= count);
+}
+
+function loadRecipe(recipe) {
+  if (!canAffordRecipe(recipe)) return;
+  craftGrid.forEach((item, index) => {
+    if (item) addItem(item, 1);
+    craftGrid[index] = null;
+  });
+  recipe.inputs.forEach((item, index) => {
+    if (!item) return;
+    removeItem(item, 1);
+    craftGrid[index] = item;
+  });
+  renderInventory();
+}
+
+function countItems(items) {
+  return items.reduce((counts, item) => {
+    counts[item] = (counts[item] ?? 0) + 1;
+    return counts;
+  }, {});
+}
+
+function describeRecipeCost(recipe) {
+  return Object.entries(countItems(recipe.inputs.filter(Boolean)))
+    .map(([item, count]) => `${itemTypes[item].name} x${count}`)
+    .join(", ");
 }
