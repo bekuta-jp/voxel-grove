@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blockcraft</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main id="game" aria-label="Blockcraft">
+      <canvas id="world"></canvas>
+
+      <div class="hud hud-top">
+        <div class="brand">Blockcraft</div>
+        <div id="status" class="status">x: 0 y: 0 z: 0</div>
+      </div>
+
+      <button id="startButton" class="start-button" type="button" aria-label="開始">
+        <span class="play-icon" aria-hidden="true"></span>
+        <span>開始</span>
+      </button>
+
+      <div class="crosshair" aria-hidden="true"></div>
+
+      <div id="hotbar" class="hotbar" aria-label="ブロック選択"></div>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
