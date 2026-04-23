@@ -1,4 +1,4 @@
-# Blockcraft
+# Voxel Grove
 
 Minecraft風のブラウザ3Dブロックゲームです。静的ファイルだけで動くため、GitHub Pages にそのまま公開できます。
 
